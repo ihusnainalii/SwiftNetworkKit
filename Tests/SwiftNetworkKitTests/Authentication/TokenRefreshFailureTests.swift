@@ -3,6 +3,10 @@ import Testing
 
 @_spi(SwiftNetworkKitTesting) @testable import SwiftNetworkKit
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
 /// Only a refresh the server rejected ends the session. Being offline must not sign the user out.
 @Suite("Token refresh failures")
 struct TokenRefreshFailureTests {
