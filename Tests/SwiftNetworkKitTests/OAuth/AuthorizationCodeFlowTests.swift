@@ -161,4 +161,16 @@ struct AuthorizationCodeFlowTests {
         #expect(pair.refreshToken == "RT2")
         #expect(pair.expiresAt != nil)
     }
+
+    @Test("tokenManagerRefreshHandler keeps the refresh token when the server does not rotate it")
+    func refreshHandlerKeepsUnrotatedToken() async throws {
+        let transport = MockNetworkTransport()
+        transport.enqueue(.json(Data(#"{"access_token":"fresh","token_type":"Bearer","expires_in":3600}"#.utf8)))
+        let flow = AuthorizationCodeFlow(configuration: config(), transport: transport)
+        let storage = InMemoryTokenStorage(seed: TokenPair(accessToken: "old", refreshToken: "RT"))
+        let manager = TokenManager(storage: storage, refresh: flow.tokenManagerRefreshHandler())
+
+        #expect(try await manager.refreshedToken(forRetryOf: RequestID()) == "fresh")
+        #expect(try await storage.refreshToken() == "RT")
+    }
 }

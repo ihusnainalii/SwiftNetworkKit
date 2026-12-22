@@ -6,8 +6,13 @@ import Foundation
 /// - callers that arrive during a refresh **queue** on the same operation,
 /// - a given original request is only retried once, a second 401 for it means the session is
 ///   genuinely gone (`.sessionExpired`), never an infinite loop,
-/// - a failed refresh clears the stored pair and fires the session-expired callback (once per failed
-///   refresh, and once when a request 401s twice).
+/// - a rejected refresh clears the stored pair and fires the session-expired callback (once per
+///   rejected refresh, and once when a request 401s twice),
+/// - a refresh that fails for a temporary reason (no connection, timeout, 408, 429, 5xx) keeps the
+///   stored pair, so a later request can try again.
+///
+/// A handler reports a temporary failure by throwing the matching ``NetworkError``, `URLError` or
+/// ``OAuthError``. Any other error counts as a rejection and ends the session.
 ///
 /// Storage failures are never mistaken for "no token": a keychain that is locked or a pair that cannot
 /// be decoded surfaces as an error, and a refreshed pair that cannot be persisted fails the refresh
@@ -67,8 +72,10 @@ public actor TokenManager {
             await expireSession()
             throw NetworkError.sessionExpired
         }
+        // Marked only once a new token exists: a refresh that failed is not a used-up retry.
+        let accessToken = try await performRefresh().accessToken
         retriedRequestIDs.insert(requestID)
-        return try await performRefresh().accessToken
+        return accessToken
     }
 
     /// Clears tokens and fires the session-expired callback. Safe to call twice.
@@ -111,7 +118,7 @@ public actor TokenManager {
             pair = try await task.value
         } catch {
             refreshTask = nil
-            await expireSession()
+            if !Self.isTemporaryRefreshFailure(error) { await expireSession() }
             throw NetworkError.tokenRefreshFailed(underlying: asSendableError(error))
         }
 

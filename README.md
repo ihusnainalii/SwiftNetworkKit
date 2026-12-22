@@ -558,6 +558,8 @@ Guarantees:
 - **Queued requests.** Requests started mid-refresh wait and then use the new token.
 - **Loop guard.** A second 401 for the same request after a fresh token surfaces
   `NetworkError.sessionExpired` and calls `onSessionExpired` once.
+- **Temporary failures keep the session.** A refresh that fails because of connectivity, a timeout or
+  a 408, 429 or 5xx response keeps the stored tokens. Only a rejected refresh signs the user out.
 - **Proactive refresh.** If the stored `TokenPair` has an `expiryDate`, the client refreshes
   `proactiveRefreshLeeway` seconds early (default 60) instead of waiting for a 401.
 - **Storage failures are not "no token".** A locked keychain or an undecodable pair fails the
