@@ -38,7 +38,7 @@ do {
 | ``NetworkError/encoding(underlying:)`` | the request body did not encode |
 | ``NetworkError/sslPinningFailed(host:reason:)`` | a pinned host failed evaluation |
 | ``NetworkError/tokenRefreshFailed(underlying:)`` | the refresh handler threw |
-| ``NetworkError/sessionExpired`` | refresh failed or a request 401'd twice |
+| ``NetworkError/sessionExpired`` | a request 401'd twice |
 | ``NetworkError/cancelled`` | the task or request was cancelled |
 | ``NetworkError/offlineQueued(_:)`` | persisted for replay (see <doc:OfflineQueue>) |
 | ``NetworkError/transport(underlying:)`` | a lower-level networking failure |

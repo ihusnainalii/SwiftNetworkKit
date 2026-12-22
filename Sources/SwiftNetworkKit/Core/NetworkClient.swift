@@ -35,7 +35,7 @@ public final class NetworkClient: Sendable {
     ///     retry policy, interceptors, logger, metrics.
     ///   - transport: injection seam for tests. Defaults to ``URLSessionTransport``.
     ///   - refresh: how to obtain a fresh ``TokenPair`` after a 401. Omit to disable auto-refresh.
-    ///   - onSessionExpired: called once when a refresh fails or a request 401s twice.
+    ///   - onSessionExpired: called once when a refresh is rejected or a request 401s twice.
     public init(
         configuration: NetworkConfiguration,
         transport: (any NetworkTransport)? = nil,
