@@ -148,13 +148,16 @@ jobs:
   # Secret scanning runs in its own workflow (.github/workflows/gitleaks.yml) so it can
   # also run on a weekly schedule.
 
-  # Single required status for branch protection.
+  # Single required status for branch protection. Every job must have succeeded: listing bad results
+  # instead would miss some, such as "abandoned" for a job that never got a runner.
   ci-ok:
     name: CI passed
     runs-on: ubuntu-latest
     needs: [lint, build, test, sanitizers, ios, apple-platforms, linux, docs]
     if: always()
     steps:
-      - run: |
-          echo "Results: ${{ toJSON(needs.*.result) }}"
-          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false" ]
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
