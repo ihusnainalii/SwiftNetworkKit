@@ -31,29 +31,18 @@ jobs:
           docker run --rm -v "$PWD:$PWD" -w "$PWD" swift:6.1
           swift format lint --recursive --strict --configuration .swift-format Sources Tests
 
-  # 2 - Compile the whole package with warnings promoted to errors.
-  build:
-    name: Build (SPM, -warnings-as-errors)
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: .build
-          key: spm-build-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
-      - run: swift build --build-tests -Xswiftc -warnings-as-errors
-
-  # 3 - Unit tests + code coverage. Coverage is published to the job summary and Codecov.
+  # 2 - Strict build, unit tests + coverage, then data-race and memory checks. One job, because each
+  #     macOS job waits for its own runner, and that wait is far longer than the work. Coverage is
+  #     published to the job summary and Codecov. The sanitizers run even if a test or the coverage
+  #     export failed, but not if the package does not compile.
   test:
-    name: Test + coverage
+    name: Build, test + sanitizers
     runs-on: macos-15
-    needs: build
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: .build
-          key: spm-build-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+      - name: Build (warnings as errors)
+        id: build
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: swift test
         run: swift test --parallel --enable-code-coverage
       - name: Export coverage (lcov + summary)
@@ -71,20 +60,14 @@ jobs:
         with:
           name: coverage
           path: .build/coverage/
-
-  # 4 - Data-race and memory checks. Slower, so it runs in parallel with `test`.
-  sanitizers:
-    name: Sanitizers (thread, address)
-    runs-on: macos-15
-    needs: build
-    steps:
-      - uses: actions/checkout@v4
       - name: ThreadSanitizer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: swift test --sanitize=thread
       - name: AddressSanitizer
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: swift test --sanitize=address
 
-  # 5 - The library must compile for every Apple platform it declares support for, the SwiftUI
+  # 3 - The library must compile for every Apple platform it declares support for, the SwiftUI
   #     example app must build, and DocC must compile (catches broken symbol links in doc comments).
   #     One job, because macOS runners are scarce and each build takes about a minute. Every step
   #     runs even if an earlier one failed, so one broken platform does not hide another.
@@ -136,7 +119,7 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -skipPackagePluginValidation
 
-  # 6 - Linux: the Foundation-only subset (no Security, CryptoKit, Network or os.Logger).
+  # 4 - Linux: the Foundation-only subset (no Security, CryptoKit, Network or os.Logger).
   #     Certificate pinning, KeychainTokenStorage and PathNetworkMonitor compile out;
   #     bring your own TokenStorage / NetworkMonitor there.
   linux:
@@ -160,7 +143,7 @@ jobs:
   ci-ok:
     name: CI passed
     runs-on: ubuntu-latest
-    needs: [lint, build, test, sanitizers, apple-platforms, linux]
+    needs: [lint, test, apple-platforms, linux]
     if: always()
     steps:
       - env:
