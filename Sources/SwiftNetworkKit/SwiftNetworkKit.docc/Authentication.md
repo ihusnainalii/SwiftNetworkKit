@@ -48,14 +48,19 @@ let client = NetworkClient(
         return try await myBackend.exchange(refreshToken)   // returns a TokenPair
     },
     onSessionExpired: {
-        await AppRouter.shared.logOut()   // called once if refresh fails or a request 401s twice
+        await AppRouter.shared.logOut()   // called once if refresh is rejected or a request 401s twice
     }
 )
 ```
 
 A request that 401s, refreshes, and succeeds on retry looks like a single successful call to
-the caller. If the refresh itself fails, the request throws ``NetworkError/sessionExpired``
-and `onSessionExpired` fires.
+the caller. If the refresh itself fails, the request throws
+``NetworkError/tokenRefreshFailed(underlying:)``. What happens to the session depends on why:
+
+- **Temporary** (no connection, timeout, 408, 429, 5xx): the stored tokens are kept and the next
+  request tries again. Report it by throwing the matching ``NetworkError``, `URLError` or
+  ``OAuthError`` from the handler.
+- **Rejected** (any other error): the tokens are cleared and `onSessionExpired` fires.
 
 ## Proactive refresh
 

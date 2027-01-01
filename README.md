@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-source--available%20proprietary-red.svg" alt="License" /></a>
 </p>
 
-- **Version:** 2.0.0 (public API frozen; see [Versioning](#versioning))
+- **Version:** 2.0.3 (public API frozen; see [Versioning](#versioning))
 - **Swift:** 6.0 (`swift-tools-version:6.0`, Swift 6 language mode)
 - **Platforms:** iOS 16+, macOS 13+, tvOS 16+, watchOS 9+, visionOS 1+
 - **Distribution:** Swift Package Manager
@@ -32,6 +32,7 @@
 ## Table of contents
 
 - [Overview](#overview)
+- [What's new](#whats-new)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -116,6 +117,35 @@ OAuth, offline queueing, or automatic refresh without pulling in a large framewo
 4. **Modern Swift.** ~95% async/await and actors under Swift 6 strict concurrency; Combine and
    SwiftUI are optional `#if canImport` adapters (see [Concurrency](Documentation/Concurrency.md)).
 5. **Everything is configuration.** No hardcoded URLs, timeouts, or pins in the package.
+
+---
+
+## What's new
+
+### 2.0.3
+
+- **Sessions survive a bad connection.** A token refresh that fails because of connectivity, a timeout
+  or a 408, 429 or 5xx response no longer signs the user out. Only a rejected refresh ends the session.
+- **OAuth refresh tokens are kept.** `tokenManagerRefreshHandler()` keeps the stored refresh token when
+  the server does not return a new one.
+- **`collectAll` stops at `max`.** It no longer requests pages beyond the limit you set.
+
+### 2.0.0
+
+- **Clearer pinning failures.** `NetworkError.sslPinningFailed(host:reason:)` now says why a pin check
+  failed.
+- **Pin subdomains.** The certificate and public-key `SSLPinning` cases accept `includeSubdomains`.
+- **Throwing setup.** `NetworkClient.validated(...)` throws on invalid configuration instead of trapping.
+
+Upgrading from 1.x: `AuthorizationCodeFlow.authorizationURL` now throws, so call it with `try`. If you
+match the associated values of `sslPinningFailed` or the `SSLPinning` cases, add the new ones.
+
+### 1.2.0
+
+- **Per-account caching.** Cached and deduplicated responses are kept separate for each account, and
+  `NetworkClient.clearCache()` empties the cache on demand.
+
+Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -558,6 +588,8 @@ Guarantees:
 - **Queued requests.** Requests started mid-refresh wait and then use the new token.
 - **Loop guard.** A second 401 for the same request after a fresh token surfaces
   `NetworkError.sessionExpired` and calls `onSessionExpired` once.
+- **Temporary failures keep the session.** A refresh that fails because of connectivity, a timeout or
+  a 408, 429 or 5xx response keeps the stored tokens. Only a rejected refresh signs the user out.
 - **Proactive refresh.** If the stored `TokenPair` has an `expiryDate`, the client refreshes
   `proactiveRefreshLeeway` seconds early (default 60) instead of waiting for a 401.
 - **Storage failures are not "no token".** A locked keychain or an undecodable pair fails the
